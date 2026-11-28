@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter, Search, X } from "lucide-react";
+import { Filter, Search, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -191,12 +191,15 @@ export function ColumnFilter({
   activeChip,
   onClear,
   children,
+  icon: Icon = Filter,
 }: {
   label: string;
   active: boolean;
   activeChip: { label: string; color?: string } | null;
   onClear: () => void;
   children: ReactNode;
+  /** Header icon; defaults to the filter funnel. */
+  icon?: LucideIcon;
 }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -208,7 +211,7 @@ export function ColumnFilter({
           )}
         >
           <span>{label}</span>
-          <Filter
+          <Icon
             className={cn(
               "size-3 transition-opacity",
               active ? "opacity-100" : "opacity-30 group-hover/header:opacity-80",
