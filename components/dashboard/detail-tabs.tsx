@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ColumnFilter, FilterOption } from "@/components/dashboard/column-filters";
@@ -365,8 +366,23 @@ function CashTable({ rows, empty }: { rows: CashDetailRow[]; empty: string }) {
   );
 }
 
+type InstallmentSort = "ending-first" | "most-left-first";
+
+const INSTALLMENT_SORT_LABELS: Record<InstallmentSort, string> = {
+  "ending-first": "ending first",
+  "most-left-first": "most left first",
+};
+
+// Rank by parcels still to come. Among rows with nothing left, multi-parcel
+// purchases ending this month come before single-parcel ones.
+function installmentRank(r: CreditDetailRow): number {
+  if (r.remainingParcels === 0) return r.totalParcels > 1 ? 0 : 1;
+  return r.remainingParcels + 1;
+}
+
 function CreditTable({ rows, empty }: { rows: CreditDetailRow[]; empty: string }) {
   const [cardFilter, setCardFilter] = useState<string | null>(null);
+  const [installmentSort, setInstallmentSort] = useState<InstallmentSort | null>(null);
 
   // Unique cards present in the unfiltered list — drives the dropdown.
   const cardOptions = useMemo(() => {
@@ -379,10 +395,12 @@ function CreditTable({ rows, empty }: { rows: CreditDetailRow[]; empty: string }
     return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
 
-  const filtered = useMemo(
-    () => (cardFilter ? rows.filter((r) => r.cardId === cardFilter) : rows),
-    [rows, cardFilter],
-  );
+  const filtered = useMemo(() => {
+    const base = cardFilter ? rows.filter((r) => r.cardId === cardFilter) : rows;
+    if (!installmentSort) return base;
+    const dir = installmentSort === "ending-first" ? 1 : -1;
+    return [...base].sort((a, b) => dir * (installmentRank(a) - installmentRank(b)));
+  }, [rows, cardFilter, installmentSort]);
 
   const threshold = useMemo(
     () => highlightThreshold(filtered.map((r) => Number(r.parcelValue))),
@@ -415,7 +433,26 @@ function CreditTable({ rows, empty }: { rows: CreditDetailRow[]; empty: string }
             </ColumnFilter>
           </th>
           <th className={TH}>category</th>
-          <th className={cn(TH, "w-[200px]")}>installment</th>
+          <th className={cn(TH, "w-[200px]")}>
+            <ColumnFilter
+              label="installment"
+              icon={ArrowUpDown}
+              active={installmentSort !== null}
+              activeChip={
+                installmentSort ? { label: INSTALLMENT_SORT_LABELS[installmentSort] } : null
+              }
+              onClear={() => setInstallmentSort(null)}
+            >
+              {(Object.keys(INSTALLMENT_SORT_LABELS) as InstallmentSort[]).map((key) => (
+                <FilterOption
+                  key={key}
+                  label={INSTALLMENT_SORT_LABELS[key]}
+                  active={installmentSort === key}
+                  onClick={() => setInstallmentSort(installmentSort === key ? null : key)}
+                />
+              ))}
+            </ColumnFilter>
+          </th>
           <th className={cn(TH, "w-[110px] text-right")}>this parcel</th>
           <th className={cn(TH, "w-[110px] text-right")}>total</th>
         </tr>
