@@ -432,7 +432,7 @@ Per ADR-005, immutable monthly snapshots of consolidated totals.
 
 Key attributes: `month_label` (e.g., "april 2026"), `reference_month`, `total_incomes`, `total_expenses`, `balance` (computed: incomes − expenses), `total_save` (cumulative balance up to end of this month), `total_liquid_savings`, `total_fixed_income`, `generated_at`, `status` (`locked` | `draft`).
 
-Created by `app/api/cron/monthly-snapshot/route.ts` on the 1st of each month, or manually via admin action.
+Created by `app/api/cron/monthly-snapshot/route.ts`, or manually via admin action. The cron runs on day 1 of the following month (`draft`) and again on day 5, when it recomputes the totals with late entries and sets `locked`. It never overwrites a snapshot locked on or after day 5; only the manual action does.
 
 ### 5.3 SQL Schema (Drizzle)
 

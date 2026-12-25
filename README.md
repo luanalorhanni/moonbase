@@ -48,7 +48,7 @@ the name evokes a personal command center: a self-sufficient base from which the
 | **investments** | liquid savings (cofrinhos) and fixed income (LCI, LCA, CDB) with yield tracking |
 | **cards** | credit cards and accounts with color, closing day, due day, limit — fully editable |
 | **categories** | hierarchical categories → subcategories with color and icon, used across all expense types |
-| **snapshots** | immutable monthly totals for historical months; manual trigger + cron-ready endpoint |
+| **snapshots** | immutable monthly totals for historical months; manual trigger + cron (draft on day 1, locked on day 5) |
 
 ### system
 

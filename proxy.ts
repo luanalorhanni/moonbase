@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+/** Called by Vercel Cron without a session; the route checks CRON_SECRET itself. */
+const CRON_PATH = "/api/cron/monthly-snapshot";
+
 /**
  * Auth middleware: refreshes the Supabase session cookie on every
  * request and gates protected routes. Anything not under /login,
@@ -15,6 +18,8 @@ import { type NextRequest, NextResponse } from "next/server";
 const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password"];
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === CRON_PATH) return NextResponse.next();
+
   // Recovery / magic-link safety net: if Supabase redirected the user
   // back to ANY path (e.g. just "/" because the exact callback URL
   // wasn't whitelisted) but the URL still carries the one-time `code`,
