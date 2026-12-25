@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { MonthAggregate } from "../aggregate";
-import { buildMonthlySnapshot, previousMonthRef } from "../snapshots";
+import {
+  buildMonthlySnapshot,
+  isSnapshotFinal,
+  previousMonthRef,
+  snapshotStatus,
+} from "../snapshots";
 
 const baseAggregate = (overrides: Partial<MonthAggregate> = {}): MonthAggregate => ({
   reference: "2026-04",
@@ -63,6 +68,37 @@ describe("buildMonthlySnapshot", () => {
       previousTotalSave: "0.00",
     });
     expect(snapshot.totalSave).toBe("1234.56");
+  });
+});
+
+describe("snapshotStatus", () => {
+  it("is draft on day 1, when the first cron runs", () => {
+    expect(snapshotStatus("2026-12", new Date("2027-01-01T03:00:00Z"))).toBe("draft");
+  });
+
+  it("locks at midnight of day 5 in São Paulo, not in UTC", () => {
+    expect(snapshotStatus("2026-12", new Date("2027-01-05T02:59:59Z"))).toBe("draft");
+    expect(snapshotStatus("2026-12", new Date("2027-01-05T03:00:00Z"))).toBe("locked");
+  });
+
+  it("is draft for a month still in progress and locked for old months", () => {
+    const now = new Date("2026-12-25T12:00:00Z");
+    expect(snapshotStatus("2026-12", now)).toBe("draft");
+    expect(snapshotStatus("2026-10", now)).toBe("locked");
+  });
+});
+
+describe("isSnapshotFinal", () => {
+  const early = new Date("2027-01-02T12:00:00Z");
+  const late = new Date("2027-01-06T12:00:00Z");
+
+  it("is final only when locked on or after the closing day", () => {
+    expect(isSnapshotFinal("2026-12", { status: "locked", generatedAt: late })).toBe(true);
+    expect(isSnapshotFinal("2026-12", { status: "draft", generatedAt: early })).toBe(false);
+  });
+
+  it("does not trust a locked row generated before the closing day", () => {
+    expect(isSnapshotFinal("2026-12", { status: "locked", generatedAt: early })).toBe(false);
   });
 });
 

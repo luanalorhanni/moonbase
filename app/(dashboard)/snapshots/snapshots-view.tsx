@@ -107,7 +107,7 @@ export function SnapshotsView({ snapshots }: { snapshots: SnapshotRow[] }) {
           <div className="flex max-w-sm flex-col gap-1">
             <h2 className="text-foreground text-[14px] font-medium">no snapshots yet</h2>
             <p className="text-muted-foreground text-[13px]">
-              the cron generates them on day 1; or trigger one above.
+              the cron drafts them on day 1 and locks them on day 5; or trigger one above.
             </p>
           </div>
         </div>
@@ -122,6 +122,9 @@ export function SnapshotsView({ snapshots }: { snapshots: SnapshotRow[] }) {
                 <span className="text-foreground truncate text-[13px] font-medium capitalize">
                   {snap.monthLabel}
                 </span>
+                {snap.status === "draft" && (
+                  <span className="text-muted-foreground text-[11px]">draft</span>
+                )}
               </div>
               <div className="hidden items-baseline gap-5 md:flex">
                 <Stat label="incomes" value={snap.totalIncomes} />

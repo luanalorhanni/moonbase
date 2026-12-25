@@ -2,7 +2,6 @@ import "server-only";
 
 import { and, desc, eq, lt } from "drizzle-orm";
 
-import { requireUser } from "@/lib/auth/session";
 import { TAGS } from "@/lib/cache/tags";
 import { cachedQuery } from "@/lib/cache/with-cache";
 import { db, schema } from "@/lib/db";
@@ -21,18 +20,20 @@ export const listSnapshots = cachedQuery(
 );
 
 /**
- * Single-row reads from snapshot actions are intentionally uncached: they run
- * inside `upsertMonthlySnapshot` immediately before a write, where stale data
- * would corrupt the cumulative `total_save` calculation.
+ * Single-row reads are intentionally uncached: they run immediately before a
+ * snapshot write, where stale data would corrupt the cumulative `total_save`
+ * calculation. They take an explicit `userId` because the cron has no session.
  */
-export async function getSnapshot(referenceMonth: string): Promise<SnapshotRow | null> {
-  const user = await requireUser();
+export async function getSnapshot(
+  userId: string,
+  referenceMonth: string,
+): Promise<SnapshotRow | null> {
   const rows = await db
     .select()
     .from(schema.monthlySnapshots)
     .where(
       and(
-        eq(schema.monthlySnapshots.userId, user.id),
+        eq(schema.monthlySnapshots.userId, userId),
         eq(schema.monthlySnapshots.referenceMonth, referenceMonth),
       ),
     )
@@ -40,14 +41,16 @@ export async function getSnapshot(referenceMonth: string): Promise<SnapshotRow |
   return rows[0] ?? null;
 }
 
-export async function getPreviousSnapshot(referenceMonth: string): Promise<SnapshotRow | null> {
-  const user = await requireUser();
+export async function getPreviousSnapshot(
+  userId: string,
+  referenceMonth: string,
+): Promise<SnapshotRow | null> {
   const rows = await db
     .select()
     .from(schema.monthlySnapshots)
     .where(
       and(
-        eq(schema.monthlySnapshots.userId, user.id),
+        eq(schema.monthlySnapshots.userId, userId),
         lt(schema.monthlySnapshots.referenceMonth, referenceMonth),
       ),
     )

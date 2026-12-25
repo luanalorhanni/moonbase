@@ -1,17 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { isMonthRef } from "@/lib/finance/month";
 import { previousMonthRef } from "@/lib/finance/snapshots";
-import { upsertMonthlySnapshot } from "@/lib/actions/snapshots";
+import {
+  listSnapshotUserIds,
+  writeMonthlySnapshotUnlessFinal,
+} from "@/lib/snapshots/write-monthly-snapshot";
 
 /**
- * Vercel Cron handler. Configured in vercel.json to run on the first day
- * of each month at 03:00 UTC; it builds the snapshot for the previous
- * month so the closing values are consistent with the data entered up to
- * the end of that month.
+ * Vercel Cron handler. Configured in vercel.json to run at 03:00 UTC
+ * (midnight in São Paulo) on day 1, writing a draft snapshot of the previous
+ * month, and on day 5, recomputing it with late entries and locking it.
+ * Months that are already final are skipped.
  *
  * Security: Vercel Cron sends an Authorization header containing the
  * project's CRON_SECRET. We refuse the request when the header doesn't
- * match — local tests can hit the route by setting the same env locally.
+ * match. There is no user session here, so proxy.ts lets this path through
+ * and this check is the only gate — local tests can hit the route by setting the same env locally.
  */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,9 +36,27 @@ export async function GET(request: NextRequest) {
   }
 
   const reference = request.nextUrl.searchParams.get("month") ?? previousMonthRef();
-  const result = await upsertMonthlySnapshot(reference);
-  if (!result.ok) {
-    return NextResponse.json(result, { status: 400 });
+  if (!isMonthRef(reference)) {
+    return NextResponse.json({ ok: false, error: "invalid month." }, { status: 400 });
   }
-  return NextResponse.json({ ok: true, reference });
+
+  const userIds = await listSnapshotUserIds();
+  let written = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const userId of userIds) {
+    try {
+      const outcome = await writeMonthlySnapshotUnlessFinal(userId, reference);
+      if (outcome === "written") written++;
+      else skipped++;
+    } catch (error) {
+      failed++;
+      console.error(`monthly snapshot failed for ${reference}`, error);
+    }
+  }
+
+  return NextResponse.json(
+    { ok: failed === 0, reference, written, skipped, failed },
+    { status: failed === 0 ? 200 : 500 },
+  );
 }

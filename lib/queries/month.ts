@@ -136,6 +136,43 @@ async function _loadFullDataset(): Promise<FullDataset> {
 }
 
 /**
+ * Uncached, session-less counterpart of `loadFullDataset` for snapshot writes.
+ * Trusts `userId` — the caller must have authenticated the request.
+ */
+export async function loadFreshDataset(userId: string): Promise<FullDataset> {
+  const [
+    cashExpenses,
+    creditExpenses,
+    creditRefunds,
+    fixedExpenses,
+    incomes,
+    cashReceivables,
+    creditReceivables,
+    paidCreditParcels,
+  ] = await Promise.all([
+    listCashExpenses.fresh(userId),
+    listCreditExpenses.fresh(userId),
+    listCreditRefunds.fresh(userId),
+    listFixedExpenses.fresh(userId),
+    listIncomes.fresh(userId),
+    listCashReceivables.fresh(userId),
+    listCreditReceivables.fresh(userId),
+    listPaidCreditParcels.fresh(userId),
+  ]);
+
+  return {
+    cashExpenses,
+    creditExpenses,
+    creditRefunds,
+    fixedExpenses,
+    incomes,
+    cashReceivables,
+    creditReceivables,
+    paidCreditParcels,
+  };
+}
+
+/**
  * Synthesise a `MonthAggregate` from a frozen snapshot — only the totals
  * are real, the per-category and per-card breakdowns are empty arrays.
  * Used for historical (pre-tracking) months so the KPI strip can still

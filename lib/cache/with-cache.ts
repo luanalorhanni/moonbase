@@ -18,20 +18,25 @@ const ONE_HOUR = 60 * 60;
  * `key` is a stable identifier for the query (used as part of the cache
  * key alongside `userId`). `tags` are bound to the cache entry so that a
  * matching `revalidateTag` call from a server action drops it.
+ *
+ * The returned function also carries `.fresh(userId)`, which runs the same
+ * query with neither cache nor session. It trusts `userId`: only call it from
+ * server code that has already authenticated the caller.
  */
 export function cachedQuery<T>(
   key: string,
   tags: Tag[],
   fetcher: (userId: string) => Promise<T>,
   options?: { revalidate?: number },
-): () => Promise<T> {
+): (() => Promise<T>) & { fresh: (userId: string) => Promise<T> } {
   const cached = unstable_cache(fetcher, [key], {
     tags,
     revalidate: options?.revalidate ?? ONE_HOUR,
   });
 
-  return async () => {
+  const read = async () => {
     const user = await requireUser();
     return cached(user.id);
   };
+  return Object.assign(read, { fresh: fetcher });
 }

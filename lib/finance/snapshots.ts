@@ -11,7 +11,7 @@
  */
 
 import type { MonthAggregate } from "./aggregate";
-import { formatMonthLong, type MonthRef } from "./month";
+import { formatMonthLong, shiftMonth, type MonthRef } from "./month";
 
 export type SnapshotInputs = {
   aggregate: MonthAggregate;
@@ -49,6 +49,34 @@ export function buildMonthlySnapshot(inputs: SnapshotInputs): SnapshotPayload {
     totalLiquidSavings: liquidSavingsTotal,
     totalFixedIncome: fixedIncomeTotal,
   };
+}
+
+/**
+ * Day of the following month on which a snapshot becomes final. The days
+ * before it are a grace period for entries logged late. Keep in sync with the
+ * cron schedule in vercel.json, which runs on day 1 (draft) and on this day.
+ */
+export const SNAPSHOT_CLOSING_DAY = 5;
+
+/** `locked` from the closing day (São Paulo time) onwards, `draft` before it. */
+export function snapshotStatus(reference: MonthRef, now: Date): "draft" | "locked" {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(now);
+  const closingDate = `${shiftMonth(reference, 1)}-${String(SNAPSHOT_CLOSING_DAY).padStart(2, "0")}`;
+  return today >= closingDate ? "locked" : "draft";
+}
+
+/**
+ * Whether a stored snapshot must not be recomputed automatically. The status
+ * alone is not enough: rows written before the draft status was in use are
+ * `locked` even when generated before the month was actually closed.
+ */
+export function isSnapshotFinal(
+  reference: MonthRef,
+  snapshot: { status: "draft" | "locked"; generatedAt: Date },
+): boolean {
+  return (
+    snapshot.status === "locked" && snapshotStatus(reference, snapshot.generatedAt) === "locked"
+  );
 }
 
 /** Returns the month immediately preceding `now`, e.g. on 2026-04-12 → "2026-03". */
